@@ -74,7 +74,7 @@
   }
   function fmtSeedVal(v) {
     if (v == null || !isFinite(v)) return '—';
-    return state.seedCur === 'KRW' ? fmtKRW(v) : '$' + v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    return state.seedCur === 'KRW' ? fmtKRW(v) : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   function renderSeedNote(total, unit) {
     const el = $('seedNote');
