@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090d14">
+<meta name="description" content="실시간 코인 기술적 분석 · 컨플루언스 스코어, MTF 추세, 진입/손절/목표 시나리오">
+<title>enp trade — 코인 기술적 분석</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M6 4v3M6 17v3M6 7h2.5v10H6zM15 3v4M15 16v5M15 7h2.5v9H15z"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>enp trade</h1>
+        <span>기술적 분석 터미널</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="conn" id="conn" data-state="loading">
+        <i class="dot"></i><span id="connText">연결 중</span>
+      </div>
+      <button class="icon-btn" id="refreshBtn" title="새로고침" aria-label="새로고침">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 5v6h-6"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="controls">
+    <div class="pills" id="pills" role="tablist" aria-label="코인 선택">
+      <button class="pill is-active" data-symbol="BTCUSDT" role="tab" aria-selected="true">BTC</button>
+      <button class="pill" data-symbol="ETHUSDT" role="tab" aria-selected="false">ETH</button>
+      <button class="pill" data-symbol="SOLUSDT" role="tab" aria-selected="false">SOL</button>
+      <button class="pill" data-symbol="TRXUSDT" role="tab" aria-selected="false">TRX</button>
+      <button class="pill" data-symbol="XRPUSDT" role="tab" aria-selected="false">XRP</button>
+      <button class="pill" data-symbol="DOGEUSDT" role="tab" aria-selected="false">DOGE</button>
+    </div>
+
+    <form class="search" id="searchForm" autocomplete="off">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>
+      </svg>
+      <input id="symbolInput" type="text" inputmode="text" placeholder="다른 코인 검색 · 예: PEPE, AVAX, LINK" aria-label="심볼 검색" />
+      <button type="submit" class="go" aria-label="조회">조회</button>
+    </form>
+    <p class="search-error" id="searchError" hidden></p>
+
+    <div class="timeframes" id="timeframes" role="tablist" aria-label="시간봉">
+      <button data-tf="5m" role="tab" aria-selected="false">5분</button>
+      <button class="is-active" data-tf="15m" role="tab" aria-selected="true">15분</button>
+      <button data-tf="1h" role="tab" aria-selected="false">1시간</button>
+      <button data-tf="4h" role="tab" aria-selected="false">4시간</button>
+      <button data-tf="1d" role="tab" aria-selected="false">1일</button>
+    </div>
+  </section>
+
+  <div class="work-area">
+    <!-- PRICE -->
+    <section class="card price-card">
+      <div class="price-head">
+        <div class="price-ident">
+          <div class="sym-line">
+            <span class="symbol" id="symLabel">BTC/USDT</span>
+            <span class="mini-chip" id="tfBadge">15분</span>
+          </div>
+          <div class="price-row">
+            <span class="price tnum" id="lastPrice">—</span>
+            <span class="chg tnum" id="chgPct">—</span>
+          </div>
+          <div class="price-sub tnum" id="priceSub">24시간 변동</div>
+        </div>
+        <div class="stamp">
+          <span class="stamp-label">마지막 갱신</span>
+          <span class="stamp-time tnum" id="lastUpdated">—</span>
+          <span class="stamp-next tnum" id="nextRefresh">30초 후 자동 갱신</span>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>24h 고가</span><b class="tnum" id="h24">—</b></div>
+        <div class="stat"><span>24h 저가</span><b class="tnum" id="l24">—</b></div>
+        <div class="stat"><span>24h 거래대금</span><b class="tnum" id="q24">—</b></div>
+      </div>
+    </section>
+
+    <div class="split">
+      <!-- LEFT COLUMN -->
+      <div class="col col-main">
+        <section class="card chart-card">
+          <div class="card-head">
+            <h2>차트</h2>
+            <div class="legend">
+              <span><i style="--c:#60a5fa"></i>EMA20</span>
+              <span><i style="--c:#f59e0b"></i>EMA50</span>
+              <span><i style="--c:#a78bfa"></i>EMA200</span>
+              <span><i style="--c:#38bdf8"></i>BB</span>
+            </div>
+          </div>
+          <div class="chart-wrap" id="chartWrap">
+            <canvas id="chart"></canvas>
+            <div class="chart-tip" id="chartTip" hidden></div>
+            <div class="chart-loading" id="chartLoading"><span class="spinner"></span>데이터 불러오는 중</div>
+          </div>
+          <div class="chart-foot">차트를 길게 누르거나 마우스를 올리면 봉 정보가 표시됩니다 · 오른쪽 점선 = 참고 진입/손절/목표</div>
+        </section>
+
+        <section class="card ind-card">
+          <div class="card-head">
+            <h2>지표 상세</h2>
+            <span class="chip subtle" id="indTf">15분 기준</span>
+          </div>
+          <div class="ind-grid" id="indGrid"></div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div class="col col-side">
+        <section class="card signal-card" id="signalCard">
+          <div class="card-head">
+            <h2>컨플루언스 스코어</h2>
+            <span class="chip" id="mtfChip">MTF —</span>
+          </div>
+          <div class="verdict">
+            <span class="verdict-pill" id="verdict" data-tone="neutral">분석 중</span>
+            <span class="verdict-note" id="verdictNote">6개 지표 가중 합산</span>
+          </div>
+          <div class="meter">
+            <div class="meter-scale"><span>숏 100</span><span>50</span><span>롱 100</span></div>
+            <div class="meter-track">
+              <div class="meter-mid"></div>
+              <div class="meter-marker" id="meterMarker" style="left:50%"></div>
+            </div>
+            <div class="meter-values">
+              <b class="tnum tone-short" id="shortVal">—</b>
+              <span>롱 / 숏</span>
+              <b class="tnum tone-long" id="longVal">—</b>
+            </div>
+          </div>
+          <div class="factors" id="factors"></div>
+        </section>
+
+        <section class="card scenario-card">
+          <div class="card-head">
+            <h2>참고 진입 / 손익 시나리오</h2>
+            <span class="rr" id="rrBadge">R:R —</span>
+          </div>
+          <p class="card-sub" id="scenarioNote">ATR 변동성과 최근 스윙 지지·저항으로 계산합니다.</p>
+          <div class="levels" id="levels"></div>
+          <div class="sr-row">
+            <div><span>최근 저항</span><b class="tnum" id="resistance">—</b></div>
+            <div><span>최근 지지</span><b class="tnum" id="support">—</b></div>
+          </div>
+        </section>
+
+        <section class="card calc-card">
+          <div class="card-head">
+            <h2>포지션 / 시드 계산기</h2>
+            <span class="chip subtle" id="calcDir">롱 기준</span>
+          </div>
+          <div class="calc-grid">
+            <label class="field">
+              <span>시드 <button type="button" class="cur-toggle" id="curToggle" aria-label="시드 통화 전환">KRW</button></span>
+              <input id="seedInput" type="text" inputmode="numeric" value="100,000" />
+            </label>
+            <label class="field">
+              <span>리스크 %</span>
+              <input id="riskInput" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" value="1" />
+            </label>
+            <label class="field">
+              <span>레버리지</span>
+              <input id="levInput" type="number" inputmode="decimal" min="1" max="125" step="1" value="5" />
+            </label>
+            <label class="field">
+              <span>환율 (KRW/USD)</span>
+              <input id="fxInput" type="number" inputmode="decimal" min="1" step="0.1" value="1400" />
+            </label>
+          </div>
+          <div class="calc-out">
+            <div class="out"><span>권장 진입 금액 (명목)</span><b class="tnum" id="outNotional">—</b></div>
+            <div class="out"><span>필요 증거금</span><b class="tnum" id="outMargin">—</b></div>
+            <div class="out"><span>포지션 수량</span><b class="tnum" id="outQty">—</b></div>
+            <div class="out"><span>손절 시 손실</span><b class="tnum tone-short" id="outLoss">—</b></div>
+            <div class="out"><span>TP1 도달 시 수익</span><b class="tnum tone-long" id="outProfit">—</b></div>
+            <div class="out"><span>손절폭</span><b class="tnum" id="outStop">—</b></div>
+          </div>
+          <p class="calc-warn" id="calcWarn" hidden></p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p class="disclaimer">
+      <strong>참고용 기술적 분석 도구입니다.</strong> 투자 자문이 아니며, 모든 매매 판단과 손실은 본인 책임입니다.
+      데이터는 Binance 공개 API 실시간 시세이며 지연·오류가 있을 수 있습니다.
+    </p>
+    <p class="foot-meta">enp trade · Binance Spot · <span id="footSymbol">BTCUSDT</span></p>
+  </footer>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/indicators.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
