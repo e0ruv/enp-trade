@@ -392,7 +392,8 @@
     const fx = Math.max(1, readNum($('fxInput'), 1400));
     const seedTotal = state.seedCur === 'KRW' ? seedRaw : seedRaw * fx;
     const seed = seedTotal / (state.split || 1); // 5분할이면 1목숨 금액
-    renderSeedNote(seedTotal, seed);
+    const dispTotal = state.seedCur === 'KRW' ? seedTotal : seedRaw; // 표시용(현재 통화)
+    renderSeedNote(dispTotal, dispTotal / (state.split || 1));
 
     const a = state.analysis;
     if (!a) return;
