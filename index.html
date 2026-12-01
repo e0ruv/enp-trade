@@ -93,6 +93,28 @@
       </div>
     </section>
 
+    <!-- MULTI-COIN SCANNER -->
+    <section class="card scan-card" id="scanCard">
+      <div class="card-head">
+        <h2>🔥 지금 자리 좋은 코인 스캐너</h2>
+        <div class="scan-head-right">
+          <span class="chip subtle" id="scanSummary">준비 중</span>
+          <button class="icon-btn scan-btn" id="scanBtn" title="다시 스캔" aria-label="코인 다시 스캔">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 5v6h-6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <p class="card-sub" id="scanNote">유동성 상위 16종목을 현재 봉 + 상위 봉으로 동시 점검합니다.</p>
+      <p class="scan-empty" id="scanEmpty" hidden></p>
+      <div class="scan-list" id="scanList"></div>
+      <div class="scan-progress" id="scanProgress" hidden>
+        <div class="scan-bar"><i id="scanBarFill"></i></div>
+        <span id="scanProgressText">스캔 중 0/16...</span>
+      </div>
+    </section>
+
     <div class="split">
       <!-- LEFT COLUMN -->
       <div class="col col-main">
@@ -168,9 +190,16 @@
             <span class="chip subtle" id="calcDir">롱 기준</span>
           </div>
           <div class="calc-grid">
-            <label class="field">
+            <label class="field field-seed">
               <span>시드 <button type="button" class="cur-toggle" id="curToggle" aria-label="시드 통화 전환">KRW</button></span>
-              <input id="seedInput" type="text" inputmode="numeric" value="100,000" />
+              <span class="seed-row">
+                <input id="seedInput" type="text" inputmode="numeric" value="100,000" />
+                <span class="split-toggle" id="splitToggle" role="group" aria-label="시드 분할 방식">
+                  <button type="button" data-split="1" class="is-active" aria-pressed="true">전액 (1/1)</button>
+                  <button type="button" data-split="5" aria-pressed="false">5분할 (1목숨)</button>
+                </span>
+              </span>
+              <span class="seed-note" id="seedNote">전액 기준으로 계산합니다.</span>
             </label>
             <label class="field">
               <span>리스크 %</span>

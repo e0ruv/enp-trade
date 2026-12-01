@@ -172,19 +172,21 @@ body{
 .split{display:contents;}
 .col{display:contents;}
 .price-card{order:0;}
-.signal-card{order:1;}
-.chart-card{order:2;}
-.scenario-card{order:3;}
-.calc-card{order:4;}
-.ind-card{order:5;}
+.scan-card{order:1;}
+.signal-card{order:2;}
+.chart-card{order:3;}
+.scenario-card{order:4;}
+.calc-card{order:5;}
+.ind-card{order:6;}
 @media (min-width:1000px){
   .app{max-width:1320px;}
   .work-area{display:grid; grid-template-columns:minmax(0,1fr) 396px; gap:14px; align-items:start;}
-  .price-card{grid-column:1 / -1;}
+  .price-card{grid-column:1 / -1; grid-row:1;}
+  .scan-card{grid-column:1 / -1; grid-row:2;}
   .split{display:contents;}
   .col{display:flex; flex-direction:column; gap:14px; min-width:0;}
-  .col-main{grid-column:1; grid-row:2;}
-  .col-side{grid-column:2; grid-row:2;}
+  .col-main{grid-column:1; grid-row:3;}
+  .col-side{grid-column:2; grid-row:3;}
 }
 
 /* ---------- cards ---------- */
@@ -373,9 +375,91 @@ body{
 .sr-row span{font-size:10px; color:var(--muted-2);}
 .sr-row b{font-size:13px; font-weight:700;}
 
+/* ---------- multi-coin scanner ---------- */
+.scan-card{padding-bottom:12px;}
+.scan-head-right{display:flex; align-items:center; gap:6px; flex:none;}
+.scan-btn{width:30px; height:30px; border-radius:9px;}
+.scan-btn svg{width:15px; height:15px;}
+.scan-head{display:none;}
+.scan-list{display:grid; grid-template-columns:minmax(0,1fr); gap:6px;}
+.scan-row{
+  display:grid; grid-template-columns:16px minmax(0,1fr) auto;
+  grid-template-areas:"rank sym score" "rank badges rr";
+  gap:2px 9px; align-items:center; text-align:left; width:100%;
+  cursor:pointer; font-family:inherit; color:var(--text);
+  background:rgba(255,255,255,.028); border:1px solid rgba(255,255,255,.055);
+  border-left:2px solid rgba(255,255,255,.12);
+  border-radius:12px; padding:9px 11px;
+  transition:background .16s, border-color .16s;
+}
+.scan-row:hover{background:rgba(255,255,255,.055); border-color:var(--stroke-2);}
+.scan-row:focus-visible{outline:2px solid rgba(16,185,129,.6); outline-offset:2px;}
+.scan-row[data-tone="long"]{border-left-color:rgba(16,185,129,.8);}
+.scan-row[data-tone="short"]{border-left-color:rgba(244,63,94,.8);}
+.scan-row[data-tone="neutral"]{border-left-color:rgba(245,158,11,.55);}
+.scan-row.is-current{background:rgba(16,185,129,.09); border-color:rgba(16,185,129,.32); border-left-color:#10b981;}
+.scan-rank{grid-area:rank; font-size:10px; font-weight:800; color:var(--muted-2); font-variant-numeric:tabular-nums;}
+.scan-sym{grid-area:sym; display:flex; align-items:baseline; gap:7px; min-width:0;}
+.scan-sym b{flex:none; width:46px; font-size:13px; font-weight:800; letter-spacing:.01em;}
+.scan-sym i{font-style:normal; font-size:12px; font-weight:600; color:#cbd5e1; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.scan-badges{grid-area:badges; display:flex; align-items:center; gap:6px; min-width:0;}
+.scan-verdict{font-size:10px; font-weight:800; padding:2px 6px; border-radius:6px; white-space:nowrap;}
+.scan-verdict[data-tone="long"]{color:#6ee7b7; background:var(--emerald-soft);}
+.scan-verdict[data-tone="short"]{color:#fda4af; background:var(--rose-soft);}
+.scan-verdict[data-tone="neutral"]{color:#fcd34d; background:rgba(245,158,11,.1);}
+.scan-mtf{grid-area:mtf; font-size:10px; color:var(--muted-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.scan-score{grid-area:score; font-size:15px; font-weight:800; text-align:right; font-variant-numeric:tabular-nums;}
+.scan-score[data-tone="long"]{color:#6ee7b7;}
+.scan-score[data-tone="short"]{color:#fda4af;}
+.scan-score[data-tone="neutral"]{color:var(--muted);}
+.scan-rr{grid-area:rr; font-size:10.5px; font-weight:700; color:var(--muted); text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums;}
+.scan-empty{
+  margin:0 0 8px; font-size:11.5px; line-height:1.45; color:#fcd34d;
+  background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.2);
+  border-radius:10px; padding:9px 11px;
+}
+.scan-empty[hidden]{display:none;}
+.scan-progress{display:flex; align-items:center; gap:9px; margin-top:10px;}
+.scan-progress[hidden]{display:none;}
+.scan-bar{flex:1; height:3px; border-radius:99px; background:rgba(255,255,255,.07); overflow:hidden;}
+.scan-bar i{display:block; height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,#34d399,#10b981); transition:width .25s;}
+.scan-progress span{font-size:10px; color:var(--muted-2); white-space:nowrap; font-variant-numeric:tabular-nums;}
+.scan-skel{
+  height:54px; border-radius:12px; border:1px solid rgba(255,255,255,.04);
+  background:linear-gradient(90deg, rgba(255,255,255,.025), rgba(255,255,255,.07), rgba(255,255,255,.025));
+  background-size:200% 100%; animation:skelShift 1.2s linear infinite;
+}
+@keyframes skelShift{to{background-position:-200% 0;}}
+@media (min-width:760px){
+  .scan-list{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+  .scan-sym b{width:52px;}
+  .scan-skel{height:60px;}
+}
+
 /* ---------- calculator ---------- */
 .calc-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
 .field{display:flex; flex-direction:column; gap:5px;}
+.field-seed{grid-column:1 / -1;}
+.seed-row{display:flex; align-items:center; gap:6px;}
+.seed-row input{flex:1; min-width:0;}
+.split-toggle{
+  flex:none; display:flex; gap:2px; padding:2px;
+  background:rgba(255,255,255,.045); border:1px solid var(--stroke); border-radius:11px;
+}
+.split-toggle button{
+  cursor:pointer; font-family:inherit; font-size:10px; font-weight:800; letter-spacing:.01em;
+  color:var(--muted); background:none; border:0; border-radius:8px;
+  padding:7px 7px; white-space:nowrap; transition:.16s;
+}
+.split-toggle button:hover{color:var(--text);}
+.split-toggle button.is-active{
+  color:#062e23; background:linear-gradient(160deg,#5eead4,#34d399 60%,#10b981);
+  box-shadow:0 4px 12px -8px rgba(16,185,129,.9);
+}
+.split-toggle button:active{transform:scale(.96);}
+.seed-note{font-size:10px; line-height:1.4; color:var(--muted-2); margin-top:1px;}
+.seed-note b{font-weight:800; color:#6ee7b7;}
+.seed-note.is-split{color:#a7f3d0;}
 .field span{font-size:10.5px; color:var(--muted-2); display:flex; align-items:center; gap:5px;}
 .cur-toggle{
   cursor:pointer; font-family:inherit; font-size:9px; font-weight:800; letter-spacing:.04em;
@@ -445,6 +529,7 @@ body{
 
 @media (max-width:380px){
   .price{font-size:29px;}
+  .split-toggle button{font-size:9px; padding:7px 5px; letter-spacing:0;}
   .verdict-pill{font-size:14px; padding:7px 11px;}
   .stats{gap:5px;}
   .stat b{font-size:12px;}

@@ -12,7 +12,7 @@
   ];
   const TF_LIST = ['5m', '15m', '1h', '4h', '1d'];
   const REFRESH_MS = 30000;
-  const LS = { symbol: 'enptrade.symbol', tf: 'enptrade.tf', seed: 'enptrade.seed', risk: 'enptrade.risk', lev: 'enptrade.lev', fx: 'enptrade.fx', cur: 'enptrade.cur' };
+  const LS = { symbol: 'enptrade.symbol', tf: 'enptrade.tf', seed: 'enptrade.seed', risk: 'enptrade.risk', lev: 'enptrade.lev', fx: 'enptrade.fx', cur: 'enptrade.cur', split: 'enptrade.split' };
 
   const state = {
     symbol: 'BTCUSDT',
@@ -25,6 +25,7 @@
     lastFetch: 0,
     loading: false,
     seedCur: 'KRW',
+    split: 1,
     token: 0,
     nextAt: 0
   };
@@ -66,6 +67,26 @@
     return '₩' + Math.round(v).toLocaleString('ko-KR');
   }
   function baseAsset(sym) { return sym.replace(/USDT$/, ''); }
+  function timeHM(ts) {
+    const d = new Date(ts);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function fmtSeedVal(v) {
+    if (v == null || !isFinite(v)) return '—';
+    return state.seedCur === 'KRW' ? fmtKRW(v) : '$' + v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+  function renderSeedNote(total, unit) {
+    const el = $('seedNote');
+    if (!el) return;
+    if ((state.split || 1) > 1) {
+      el.innerHTML = `<b>1목숨 기준 ${fmtSeedVal(unit)}</b> · 총 시드 ${fmtSeedVal(total)}의 1/${state.split}로 계산`;
+      el.classList.add('is-split');
+    } else {
+      el.textContent = `전액 기준 · 시드 ${fmtSeedVal(total)} 전액으로 계산`;
+      el.classList.remove('is-split');
+    }
+  }
 
   /* ---------------- API ---------------- */
   async function api(path) {
@@ -146,6 +167,7 @@
       hideToast();
       persist();
       updateDocTitle();
+      maybeScan();
     } catch (err) {
       if (myToken !== state.token) return;
       console.error('[load]', err);
@@ -239,6 +261,9 @@
 
     // ---- 계산기 ----
     updateCalc();
+
+    // ---- 스캐너 선택 상태 ----
+    syncScanActive();
 
     // ---- 차트 ----
     Chart.setData(state.candles, state.series, a, state.tf, (v) => fmtPrice(v));
@@ -361,6 +386,14 @@
   }
 
   function updateCalc() {
+    const seedRaw = readNum($('seedInput'), state.seedCur === 'KRW' ? 100000 : 70);
+    const risk = readNum($('riskInput'), 1);
+    const lev = Math.max(1, readNum($('levInput'), 5));
+    const fx = Math.max(1, readNum($('fxInput'), 1400));
+    const seedTotal = state.seedCur === 'KRW' ? seedRaw : seedRaw * fx;
+    const seed = seedTotal / (state.split || 1); // 5분할이면 1목숨 금액
+    renderSeedNote(seedTotal, seed);
+
     const a = state.analysis;
     if (!a) return;
     const sc = a.scenario;
@@ -369,12 +402,6 @@
     else if (sc.mode === 'short') { entry = sc.entry; sl = sc.sl; rr1 = sc.rr1; dirLabel = '숏 기준'; }
     else { entry = sc.upTrig; sl = sc.upSl; rr1 = 2; dirLabel = '롱 돌파 기준'; }
     $('calcDir').textContent = dirLabel;
-
-    const seedRaw = readNum($('seedInput'), state.seedCur === 'KRW' ? 100000 : 70);
-    const risk = readNum($('riskInput'), 1);
-    const lev = Math.max(1, readNum($('levInput'), 5));
-    const fx = Math.max(1, readNum($('fxInput'), 1400));
-    const seed = state.seedCur === 'KRW' ? seedRaw : seedRaw * fx;
 
     const stopPct = Math.abs(entry - sl) / entry; // 0..1
     const riskKRW = seed * (risk / 100);
@@ -391,12 +418,191 @@
     $('outStop').textContent = (stopPct * 100).toFixed(2) + '%';
 
     const warns = [];
-    if (marginKRW > seed) warns.push('필요 증거금이 시드를 넘습니다. 레버리지를 올리거나 리스크 %를 낮추세요.');
+    if (marginKRW > seed) warns.push((state.split > 1 ? '필요 증거금이 1목숨 금액을 넘습니다.' : '필요 증거금이 시드를 넘습니다.') + ' 레버리지를 올리거나 리스크 %를 낮추세요.');
     if (stopPct * 100 < 0.4) warns.push('손절폭이 0.4% 미만으로 매우 좁습니다. 짧은 꼬리에 손절될 수 있습니다.');
     if (lev >= 20) warns.push('20배 이상 고배율은 작은 변동에도 청산 위험이 큽니다.');
     const warnEl = $('calcWarn');
     if (warns.length) { warnEl.textContent = warns.join(' '); warnEl.hidden = false; }
     else warnEl.hidden = true;
+  }
+
+  /* ---------------- 시드 분할 프리셋 ---------------- */
+  function renderSplit() {
+    document.querySelectorAll('#splitToggle button').forEach(b => {
+      const on = +b.dataset.split === (state.split || 1);
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function setSplit(n) {
+    state.split = n === 5 ? 5 : 1;
+    renderSplit();
+    updateCalc();
+    persist();
+  }
+
+  /* ---------------- 멀티코인 고확률 스캐너 ---------------- */
+  const SCAN_COINS = ['BTC', 'ETH', 'SOL', 'TRX', 'XRP', 'DOGE', 'BNB', 'ADA', 'AVAX', 'LINK', 'SUI', 'PEPE', 'TON', 'ARB', 'NEAR', 'OP'];
+  const SCAN_BATCH = 4;
+  const SCAN_LONG_MIN = 68;
+  const SCAN_SHORT_MAX = 32;
+  const SCAN_TOP = 5;
+
+  const scanner = { tf: null, token: 0, running: false, ranAt: 0, rows: [], timer: null };
+
+  function scanSort(a, b) {
+    if (b.strength !== a.strength) return b.strength - a.strength;
+    return (b.rr || 0) - (a.rr || 0);
+  }
+
+  function scanVerdictText(r) {
+    if (r.dir === 'long') return r.longScore >= 72 ? '강력 롱 우위' : '롱 우위';
+    if (r.dir === 'short') return r.longScore <= 28 ? '강력 숏 우위' : '숏 우위';
+    return '관망';
+  }
+
+  async function scanCoin(base, tf) {
+    const symbol = base + 'USDT';
+    const htfTf = IND.HTF_MAP[tf] || '1h';
+    const [k, hk] = await Promise.all([
+      fetchKlines(symbol, tf, 300),
+      fetchKlines(symbol, htfTf, 200).catch(() => [])
+    ]);
+    if (!k || k.length < 60) throw new Error('데이터 부족');
+    const a = IND.analyze({ candles: k, htfCandles: hk, timeframe: tf, price: k[k.length - 1].c });
+    const mtfF = a.factors.find(f => f.key === 'mtf');
+    const qualified = a.conflicting ? null : a.longScore >= SCAN_LONG_MIN ? 'long' : a.longScore <= SCAN_SHORT_MAX ? 'short' : null;
+    const rr = a.scenario && (a.scenario.mode === 'long' || a.scenario.mode === 'short') ? a.scenario.rr1 : null;
+    return {
+      symbol, base,
+      price: a.price,
+      longScore: a.longScore,
+      dir: qualified,
+      tone: a.tone,
+      conflicting: a.conflicting,
+      mtf: mtfF ? mtfF.text : '',
+      rr: rr != null && isFinite(rr) ? rr : null,
+      strength: Math.abs(a.longScore - 50)
+    };
+  }
+
+  function scanProgress(done, total) {
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    $('scanProgressText').textContent = `스캔 중 ${done}/${total}...`;
+    $('scanBarFill').style.width = pct + '%';
+  }
+
+  function scanRowHTML(r, i) {
+    const tone = r.dir || 'neutral';
+    const score = r.dir === 'short' ? 100 - r.longScore : r.longScore;
+    const rrText = r.rr != null ? 'R:R 1:' + r.rr.toFixed(1) : 'R:R —';
+    const verdict = scanVerdictText(r);
+    return `<button type="button" class="scan-row" data-symbol="${r.symbol}" data-tone="${tone}" aria-label="${r.base} ${verdict} 스코어 ${score} 상세 분석 보기">
+      <span class="scan-rank">${i + 1}</span>
+      <span class="scan-sym"><b>${r.base}</b><i>${fmtPrice(r.price)}</i></span>
+      <span class="scan-badges">
+        <span class="scan-verdict" data-tone="${tone}">${verdict}</span>
+        <span class="scan-mtf">${r.mtf}</span>
+      </span>
+      <span class="scan-score" data-tone="${tone}">${score}</span>
+      <span class="scan-rr">${rrText}</span>
+    </button>`;
+  }
+
+  function syncScanActive() {
+    document.querySelectorAll('#scanList .scan-row').forEach(row => {
+      row.classList.toggle('is-current', row.dataset.symbol === state.symbol);
+    });
+  }
+
+  function renderScanner(rows, tf) {
+    const list = $('scanList');
+    const empty = $('scanEmpty');
+    if (!rows.length) {
+      list.innerHTML = '';
+      empty.hidden = false;
+      empty.textContent = '스캔에 실패했습니다 · 잠시 후 다시 시도해 주세요.';
+      $('scanSummary').textContent = '스캔 실패';
+      return;
+    }
+    const qualified = rows.filter(r => r.dir).sort(scanSort);
+    const pass = qualified.length > 0;
+    const shown = (pass ? qualified : rows.slice().sort(scanSort)).slice(0, pass ? SCAN_TOP : 3);
+    const longN = qualified.filter(r => r.dir === 'long').length;
+    const shortN = qualified.length - longN;
+
+    empty.hidden = pass;
+    if (!pass) empty.textContent = '지금은 전 종목 애매/관망 — 억지 진입 비추. 아래는 50점에 가장 가까운 상위 3종목입니다.';
+
+    list.innerHTML = shown.map((r, i) => scanRowHTML(r, i)).join('');
+    $('scanSummary').textContent = pass ? `롱 ${longN} · 숏 ${shortN}` : '적합 없음';
+    const htfLabel = IND.TF_LABEL[IND.HTF_MAP[tf]] || '상위 봉';
+    const extra = pass && qualified.length > shown.length ? ` · 외 ${qualified.length - shown.length}종목 충족` : '';
+    $('scanNote').textContent = `${SCAN_COINS.length}종목 × ${IND.TF_LABEL[tf]}·${htfLabel} 동시 점검 · 기준 롱 ${SCAN_LONG_MIN}+ / 숏 ${SCAN_SHORT_MAX}- · ${timeHM(scanner.ranAt)} 스캔${extra}`;
+    syncScanActive();
+  }
+
+  async function runScanner() {
+    const tf = state.tf;
+    const myToken = ++scanner.token;
+    scanner.running = true;
+    scanner.tf = tf;
+    $('scanBtn').classList.add('spin');
+    $('scanProgress').hidden = false;
+    $('scanEmpty').hidden = true;
+    $('scanSummary').textContent = '스캔 중';
+    scanProgress(0, SCAN_COINS.length);
+    if (!scanner.rows.length) {
+      $('scanList').innerHTML = Array.from({ length: 3 }, () => '<div class="scan-skel"></div>').join('');
+    }
+
+    const out = [];
+    let done = 0;
+    try {
+      for (let i = 0; i < SCAN_COINS.length; i += SCAN_BATCH) {
+        const batch = SCAN_COINS.slice(i, i + SCAN_BATCH);
+        const res = await Promise.all(batch.map(base => scanCoin(base, tf).catch(() => null)));
+        if (myToken !== scanner.token) return;
+        for (const r of res) if (r) out.push(r);
+        done += batch.length;
+        scanProgress(done, SCAN_COINS.length);
+      }
+    } catch (e) {
+      console.error('[scan]', e);
+    } finally {
+      if (myToken === scanner.token) {
+        scanner.running = false;
+        scanner.ranAt = Date.now();
+        $('scanBtn').classList.remove('spin');
+        $('scanProgress').hidden = true;
+      }
+    }
+    if (myToken !== scanner.token) return;
+    scanner.rows = out;
+    renderScanner(out, tf);
+  }
+
+  function maybeScan() {
+    if (scanner.running || scanner.tf === state.tf) return;
+    clearTimeout(scanner.timer);
+    scanner.timer = setTimeout(() => {
+      if (!scanner.running && scanner.tf !== state.tf) runScanner();
+    }, 350);
+  }
+
+  function scrollToAnalyzer() {
+    const target = window.matchMedia('(min-width:1000px)').matches
+      ? document.querySelector('.chart-card')
+      : $('signalCard');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function pickFromScan(symbol) {
+    const changed = state.symbol !== symbol;
+    if (changed) setSymbol(symbol);
+    syncScanActive();
+    scrollToAnalyzer();
+    if (changed) toast(`${baseAsset(symbol)} 분석으로 전환 · 차트·시나리오·계산기 갱신`);
   }
 
   /* ---------------- 갱신 카운트다운 ---------------- */
@@ -458,6 +664,7 @@
       localStorage.setItem(LS.lev, $('levInput').value);
       localStorage.setItem(LS.fx, $('fxInput').value);
       localStorage.setItem(LS.cur, state.seedCur);
+      localStorage.setItem(LS.split, String(state.split || 1));
     } catch (e) { /* 저장 불가 환경 무시 */ }
   }
 
@@ -472,6 +679,7 @@
       const lev = localStorage.getItem(LS.lev); if (lev) $('levInput').value = lev;
       const fx = localStorage.getItem(LS.fx); if (fx) $('fxInput').value = fx;
       const cur = localStorage.getItem(LS.cur); if (cur === 'USD' || cur === 'KRW') state.seedCur = cur;
+      const split = localStorage.getItem(LS.split); if (split === '5') state.split = 5;
     } catch (e) { /* noop */ }
   }
 
@@ -542,6 +750,17 @@
       persist();
     });
 
+    $('splitToggle').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-split]');
+      if (b) setSplit(+b.dataset.split);
+    });
+
+    $('scanBtn').addEventListener('click', () => runScanner());
+    $('scanList').addEventListener('click', (e) => {
+      const row = e.target.closest('.scan-row');
+      if (row && row.dataset.symbol) pickFromScan(row.dataset.symbol);
+    });
+
     ['seedInput', 'riskInput', 'levInput', 'fxInput'].forEach(id => {
       $(id).addEventListener('input', () => {
         if (id === 'seedInput' && state.seedCur === 'KRW') {
@@ -594,6 +813,7 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     $('curToggle').textContent = state.seedCur;
+    renderSplit();
 
     Chart.init($('chart'), $('chartWrap'), $('chartTip'));
     bind();
