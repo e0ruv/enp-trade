@@ -4,6 +4,8 @@
 정적 파일 4개(`index.html`, `css/style.css`, `js/*.js`)로 동작하며, GitHub Pages 같은
 정적 호스팅에 그대로 올릴 수 있다.
 
+**라이브: <https://e0ruv.github.io/enp-trade/>** (GitHub Pages, `main` 브랜치 루트)
+
 데이터는 Binance 공개 API(`data-api.binance.vision` → `api.binance.com` → `api1.binance.com`
 자동 폴백)에서 브라우저가 직접 받아온다. API 키가 필요 없고, 별도 프록시도 없다.
 
